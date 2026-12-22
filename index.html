@@ -567,7 +567,7 @@
           <button type="button" data-center="on" class="sel">中间圈 显示</button>
           <button type="button" data-center="off">中间圈 隐藏</button>
         </div>
-        <p class="offset-hint">连击数在圆心下方、完成率在圆心上方，可分别隐藏（录视频/专注打谱用，结算照常显示）。分数显示二选一：从 0 往上加是现在这样；从 101 往下扣是开局 101.0000%、打错才往下掉，打完和最终达成率一致。只改显示，不改判定计分。FC/AP 指示：游戏内连击下方显示，FC=全连（没有一个 Miss），AP=所有音符都是大P，断了就消失；结算画面也会显示 FC/AP 徽章。背景深色：整屏纯黑，只留判定圈与音符（机台边框、灯带、光晕、扇区分隔线、参考环都不画）。极简模式：按原作图——纯黑背景、细白线判定圈、圈上八个白点对准八个按键方向（按中变彩色）、圈内暗灰方块/菱形标出 Touch 区、完成率居中显示，去掉机台边框、灯带、外圈按钮和判定圈外装饰环（极简开着时中间圈也不画）。中间圈隐藏后不画中心圆盘，中心长按音符照常出现。设置会自动记住。</p>
+        <p class="offset-hint">连击数在圆心下方、完成率在圆心上方，可分别隐藏（录视频/专注打谱用，结算照常显示）。分数显示二选一：从 0 往上加是现在这样；从 101 往下扣是开局 101.0000%、打错才往下掉，打完和最终达成率一致。只改显示，不改判定计分。FC/AP 指示：游戏内连击下方显示，FC=全连（没有一个 Miss），AP=所有音符都是大P，断了就消失；结算画面也会显示 FC/AP 徽章。背景深色：整屏纯黑，只留判定圈与音符（机台边框、灯带、光晕、扇区分隔线、参考环都不画）。极简模式：按原作图——纯黑背景、细白线判定圈、圈上八个白点对准八个按键方向（按中变彩色）、圈内暗灰方块/菱形标出 Touch 区、完成率居中显示（完成率选隐藏时极简下也不显示），去掉机台边框、灯带、外圈按钮和判定圈外装饰环（极简开着时中间粉圈保留，中间圈开关仍可单独关）。中间圈隐藏后不画中心圆盘，中心长按音符照常出现。设置会自动记住。</p>
 
         </div>
         <button class="big-btn settings-done" id="settingsDoneBtn" type="button">完成</button>
@@ -8341,7 +8341,7 @@ function draw(nowMs){
     var achFont=Math.max(15,R*0.105);
     ctx2d.font="800 "+achFont+"px 'M PLUS Rounded 1c',Orbitron,sans-serif";
     var achText=displayAchievement().toFixed(4)+"%";
-    if(selShowAch||selMinimalRing){
+    if(selShowAch){
       if(selMinimalRing){
         /* 极简模式:ACHIEVEMENT 百分比居中(原作图式,蓝色) */
         var achLblFont=Math.max(10,R*0.052);
@@ -8403,9 +8403,9 @@ function draw(nowMs){
     visible.forEach(function(n){ if(n.type!=="slide") drawNote(n,now); });
   }
 
-  /* 中心圆盘：小而安静，圆心留空给判定。中间圈关或极简模式时
-     不画(中心长按音符本身不受影响,照常在音符层出现) */
-  if(selShowCenter&&!selMinimalRing){
+  /* 中心圆盘(发射内圈粉圈)：极简模式也保留,只看中间圈开关;
+     中间圈关时不画(中心长按音符本身不受影响,照常在音符层出现) */
+  if(selShowCenter){
     ctx2d.save();
     ctx2d.beginPath();ctx2d.arc(cx,cy,R*0.085,0,Math.PI*2);
     ctx2d.fillStyle="rgba(255,255,255,.92)";ctx2d.fill();
