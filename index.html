@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
@@ -267,6 +269,7 @@
     box-shadow:0 2px 6px rgba(255,122,0,.45);pointer-events:none;
   }
   #limitedBar{
+    cursor:pointer;
     margin:7px auto 0;width:fit-content;max-width:100%;padding:4px 14px;
     border-radius:999px;background:#fff3e0;color:#b45309;
     font-size:12.5px;font-weight:800;letter-spacing:.04em;text-align:center;
@@ -397,6 +400,9 @@
         </div>
         <div id="songCarousel">
           <div class="seg blue" id="songSeg" role="group" aria-label="选歌，左右滑动切换">
+            <button type="button" data-song="loveyou" aria-pressed="false"><span class="limited-badge">限时曲目</span>Love You<small>原版谱面 · BPM 135 · 1分53秒</small></button>
+            <button type="button" data-song="onmyoji" aria-pressed="false"><span class="limited-badge">限时曲目</span>レッツゴー!陰陽師<small>原版谱面 · BPM 150 · 2分22秒</small></button>
+            <button type="button" data-song="conflict" aria-pressed="false"><span class="limited-badge">限时曲目</span>conflict<small>原版谱面 · BPM 160 · 2分19秒</small></button>
             <button type="button" data-song="gulu" class="sel" aria-pressed="true">《咕噜卡点MV》<small>MV 原音频 · BPM 150</small></button>
             <button type="button" data-song="luosifen" aria-pressed="false">《螺蛳粉的歌》<small>BPM 130 · 2分37秒</small></button>
             <button type="button" data-song="cover" aria-pressed="false">Southern Cross<small>原版谱面 · BPM 171 · 2分29秒</small></button>
@@ -409,15 +415,12 @@
             <button type="button" data-song="pandora" aria-pressed="false">PANDORA PARADOXXX<small>原版谱面 · BPM 150 · 2分27秒</small></button>
             <button type="button" data-song="jorqer" aria-pressed="false">Jörqer<small>原版谱面 · BPM 98 · 2分38秒</small></button>
             <button type="button" data-song="alea" aria-pressed="false">Alea jacta est!<small>原版谱面 · BPM 162 · 2分17秒</small></button>
-            <button type="button" data-song="loveyou" aria-pressed="false"><span class="limited-badge">限时曲目</span>Love You<small>原版谱面 · BPM 135 · 1分53秒</small></button>
-            <button type="button" data-song="onmyoji" aria-pressed="false"><span class="limited-badge">限时曲目</span>レッツゴー!陰陽師<small>原版谱面 · BPM 150 · 2分22秒</small></button>
-            <button type="button" data-song="conflict" aria-pressed="false"><span class="limited-badge">限时曲目</span>conflict<small>原版谱面 · BPM 160 · 2分19秒</small></button>
           </div>
           <button type="button" class="song-nav" id="songPrev" aria-label="上一首">‹</button>
           <button type="button" class="song-nav" id="songNext" aria-label="下一首">›</button>
         </div>
         <div id="songDots" aria-hidden="true"></div>
-        <div id="limitedBar">限时曲目 3 首 · 剩余 <b id="limitedCountdown">--:--:--</b> 后下架</div>
+        <div id="limitedBar">限时曲目 3 首 · 剩余 <b id="limitedCountdown">--:--:--</b> 后下架 · 点这里直达</div>
 
         <div class="opt-label">难度</div>
         <div class="seg" id="diffSeg" role="group" aria-label="难度">
@@ -5227,6 +5230,10 @@ if(Date.now()>=LIMITED_END){
     if(cdEl) cdEl.textContent=h+":"+(m<10?"0":"")+m+":"+(ss<10?"0":"")+ss;
   };
   tickLimited(); setInterval(tickLimited,1000);
+  var lbarEl=document.getElementById("limitedBar");
+  if(lbarEl) lbarEl.addEventListener("click",function(){
+    if(window.__goSong) window.__goSong(LIMITED_SONGS[0]);
+  });
 }
 
 function simaiLane(btn){ return btn%8; }
@@ -10206,6 +10213,10 @@ function updateSongUI(){
     animId=requestAnimationFrame(step);
   }
   function goToIndex(i){ animateTo(pos+wrapDiff(i,pos)); }
+  window.__goSong=function(key){
+    for(var i=0;i<btns.length;i++)
+      if(btns[i].getAttribute("data-song")===key){ goToIndex(i); return; }
+  };
   function stepBy(d){ animateTo(Math.round(pos)+d); }
 
   document.getElementById("songPrev").addEventListener("click",function(){ stepBy(-1); });
