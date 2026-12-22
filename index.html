@@ -194,7 +194,7 @@
   .offset-row{display:flex;align-items:center;gap:10px;padding:2px 4px}
   .offset-row .off-end{flex:none;font-size:12px;font-weight:800;color:#8a94c4}
   .offset-row input[type="range"]{flex:1;min-width:0;height:44px;accent-color:#ff2d95;touch-action:pan-y}
-  #judgeOffsetVal,#speedVal,#sfxVolVal{flex:none;min-width:76px;text-align:center;font-weight:900;font-size:15px;color:#be185d;background:#fff0f7;border:3px solid #ffd6ec;border-radius:999px;padding:6px 8px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  #judgeOffsetVal,#speedVal,#starSpeedVal,#sfxVolVal{flex:none;min-width:76px;text-align:center;font-weight:900;font-size:15px;color:#be185d;background:#fff0f7;border:3px solid #ffd6ec;border-radius:999px;padding:6px 8px;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
   .mirror-seg button{font-size:14.5px;padding:10px 2px}
   .offset-hint{margin:2px 4px 0;font-size:12.5px;color:#7a86b8;line-height:1.55}
   /* 游戏设置：主菜单只有一个入口，所有设置收在面板里 */
@@ -468,6 +468,15 @@
         </div>
         <p class="offset-hint" id="speedHint">音符飞行约 1.45 秒 · 只改流速，不改判定时机</p>
 
+        <div class="opt-label">星星速度（SLIDE）</div>
+        <div class="offset-row">
+          <span class="off-end">0.5× 慢</span>
+          <input type="range" id="starSpeedRange" min="0.5" max="2" step="0.1" value="1" aria-label="星星速度，0.5 到 2.0 倍，越大沿轨迹滑得越快">
+          <span class="off-end">2.0× 快</span>
+          <span id="starSpeedVal">1.0×</span>
+        </div>
+        <p class="offset-hint">默认 1.0× 是原手感。只改星星等一拍后沿轨迹滑动的快慢，不改音符流速、判定和结算；划得快时跟手追上的逻辑不变。设置会自动记住。</p>
+
         <div class="opt-label">谱面镜像</div>
         <div class="seg blue mirror-seg" id="mirrorSeg" role="group" aria-label="谱面镜像">
           <button type="button" data-mirror="none" class="sel">无镜像</button>
@@ -592,6 +601,9 @@ var DIFFS = {
    5.5→约 1.45 秒（旧默认慢档 2.9 秒的一半，明显更快），
    10.0→0.70 秒。 */
 var selSpeedValue = 5.5;
+/* 星星速度倍率 0.5–2.0（默认 1.0 原手感）：只改 Slide 星星
+   等一拍后沿轨迹匀速推进的快慢，独立于音符流速。 */
+var selStarSpeed = 1;
 function approachTime(){
   return 3.0 * Math.pow(7/30, (selSpeedValue-1)/9);
 }
@@ -640,6 +652,8 @@ function loadSettings(){
   try{
     var s=parseFloat(localStorage.getItem("yuanwu.speed"));
     if(isFinite(s)) selSpeedValue=clamp(Math.round(s*4)/4,1,12);
+    var ss=parseFloat(localStorage.getItem("yuanwu.starSpeed"));
+    if(isFinite(ss)) selStarSpeed=clamp(Math.round(ss*10)/10,0.5,2);
     var m=localStorage.getItem("yuanwu.mirror");
     if(MIRROR_LABELS[m]) selMirror=m;
     var v=parseFloat(localStorage.getItem("yuanwu.sfxVol"));
@@ -656,6 +670,7 @@ function loadSettings(){
 function saveSettings(){
   try{
     localStorage.setItem("yuanwu.speed",String(selSpeedValue));
+    localStorage.setItem("yuanwu.starSpeed",String(selStarSpeed));
     localStorage.setItem("yuanwu.mirror",selMirror);
     localStorage.setItem("yuanwu.sfxVol",String(selSfxVol));
     localStorage.setItem("yuanwu.vibrate",selVibrate?"1":"0");
@@ -6761,7 +6776,7 @@ function drawNote(n,now){
     var litFrac=n.checkpoints?n.checkpointsHit/n.checkpoints:0;
     var starTarget=litFrac;
     if(now>=slideStart(n)){
-      var timeProg=clamp((now-slideStart(n))/n.dur,0,1);
+      var timeProg=clamp((now-slideStart(n))/n.dur*selStarSpeed,0,1);
       starTarget=Math.max(litFrac,timeProg);
       if(n.state==="holding"&&n._fxAt&&performance.now()/1000-n._fxAt<0.3){
         var fingerFrac;
@@ -7711,6 +7726,17 @@ speedRangeEl.addEventListener("input",function(e){
   refreshSettingsSummary();
 });
 refreshSpeedUI();
+var starSpeedRangeEl=document.getElementById("starSpeedRange");
+function refreshStarSpeedUI(){
+  starSpeedRangeEl.value=selStarSpeed;
+  document.getElementById("starSpeedVal").textContent=selStarSpeed.toFixed(1)+"×";
+}
+starSpeedRangeEl.addEventListener("input",function(e){
+  selStarSpeed=clamp(parseFloat(e.target.value)||1,0.5,2);
+  refreshStarSpeedUI();
+  saveSettings();
+});
+refreshStarSpeedUI();
 bindSeg("mirrorSeg","data-mirror",function(v){selMirror=v;saveSettings();});
 bindSeg("vibrateSeg","data-vibrate",function(v){
   selVibrate=(v==="on"); saveSettings();
