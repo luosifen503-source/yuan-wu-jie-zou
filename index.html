@@ -7776,7 +7776,7 @@ function resize(){
   canvas.height=Math.round(r.height*dpr);
   ctx2d.setTransform(dpr,0,0,dpr,0,0);
   view.cx=r.width/2;
-  view.R=Math.max(78,Math.min(r.width,r.height)/2-40);
+  view.R=Math.max(78,Math.min(r.width,r.height)/2-46);
   if(view.R>540) view.R=540;
   /* 圆屏垂直居中偏上：高屏手机上圆径受宽度限制，居中会在顶部
      信息条下留大空档且圆屏被底部栏挤得偏下。剩余高度只在上方
@@ -8417,7 +8417,7 @@ function draw(nowMs){
   ctx2d.save();
   ctx2d.beginPath();ctx2d.arc(cx,cy,R,0,Math.PI*2);
   ctx2d.strokeStyle="#ffffff";
-  ctx2d.lineWidth=selMinimalRing?2:4;
+  ctx2d.lineWidth=selMinimalRing?3:4;
   ctx2d.stroke();
   if(!selMinimalRing){
     ctx2d.beginPath();ctx2d.arc(cx,cy,R+7,0,Math.PI*2);
@@ -8436,11 +8436,14 @@ function draw(nowMs){
       var dK=Math.max(dPressed?1:0,dFlash);
       var dp=lanePos(d,R);
       ctx2d.save();
+      var dr=Math.min(9,Math.max(6,R*0.028))*(1+dK*0.35);
       ctx2d.beginPath();
-      ctx2d.arc(dp.x,dp.y,Math.max(3.5,R*0.016)*(1+dK*0.35),0,Math.PI*2);
+      ctx2d.arc(dp.x,dp.y,dr,0,Math.PI*2);
       ctx2d.fillStyle=dK>0.05?BTN[d]:"#ffffff";
-      if(dK>0.05){ ctx2d.shadowColor=BTN[d]; ctx2d.shadowBlur=12; }
+      ctx2d.shadowColor=BTN[d]; ctx2d.shadowBlur=dK>0.05?14:6;
       ctx2d.fill();
+      ctx2d.shadowBlur=0;
+      ctx2d.strokeStyle=BTN[d]; ctx2d.lineWidth=2.5; ctx2d.stroke();
       ctx2d.restore();
     }
   }else{
@@ -8453,18 +8456,18 @@ function draw(nowMs){
     var bp=lanePos(b,R+27-pressK*4); /* 向圆心压下 */
     ctx2d.save();
     ctx2d.translate(bp.x,bp.y);ctx2d.rotate(ba+Math.PI/2);
-    var bw=Math.min(46,R*0.20)*(1-pressK*0.07), bh=19*(1-pressK*0.16);
+    var bw=Math.min(52,R*0.22)*(1-pressK*0.07), bh=24*(1-pressK*0.16);
     ctx2d.beginPath();
     if(ctx2d.roundRect) ctx2d.roundRect(-bw/2,-bh/2,bw,bh,9); else ctx2d.rect(-bw/2,-bh/2,bw,bh);
     var lit=pressK;
-    ctx2d.fillStyle=lit>0.05?BTN[b]:"#ffffff";
+    ctx2d.fillStyle=BTN[b];
     ctx2d.shadowColor=BTN[b];
     ctx2d.shadowBlur=lit>0.05?14:0;
     ctx2d.fill();
-    ctx2d.strokeStyle=BTN[b];
-    ctx2d.lineWidth=3.5;ctx2d.stroke();
+    ctx2d.strokeStyle="#ffffff";
+    ctx2d.lineWidth=2.5;ctx2d.stroke();
     ctx2d.rotate(-(ba+Math.PI/2));
-    ctx2d.fillStyle=lit>0.05?"#ffffff":BTN[b];
+    ctx2d.fillStyle="#ffffff";
     if(showKeyLabels){
       ctx2d.font="800 13px 'M PLUS Rounded 1c',Orbitron,sans-serif";
       ctx2d.textAlign="center";ctx2d.textBaseline="middle";
