@@ -2,6 +2,8 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
@@ -6552,13 +6554,10 @@ var lastWatchWt=0, audioWaitingEvent=false, audioHintMsg="";
    lastAcResume/lastGestureRecover=节流，避免每帧狂调 resume/play。 */
 var freezePlayBlocked=false, lastFreezeKick=0;
 var audioReloads=0, pendingSeekCt=-1, lastAudioReloadWt=0;
-var pendingSeekSinceWt=0, freezeGraceUntilWt=0; /* pendingSeek超时/停等硬上限宽限 */
 var lastAcResume=0, lastGestureRecover=0;
 /* 音频提示只是一条顶部小条；播放一恢复就立刻藏起来 */
 function showAudioHint(show,msg){
-  /* 录制模式藏普通缓冲条，但真卡住要用户点屏幕时强制显示，不然以为歌没了 */
-  var force=msg&&(/点一下|中断|还在缓冲/.test(msg));
-  show=!!show&&(!selRecordMode||force);
+  show=!!show&&!selRecordMode; /* 录制模式下音频真卡住也不弹提示条 */
   var el=document.getElementById("audioHint");
   if(show&&msg&&msg!==audioHintMsg){ audioHintMsg=msg; if(el) el.textContent=msg; }
   if(show===audioHintShown) return;
@@ -6569,7 +6568,7 @@ function showAudioHint(show,msg){
 }
 function audioRecovered(){
   audioStarted=true; audioWaiting=false; waitSince=0;
-  freezePlayBlocked=false; audioReloads=0;
+  freezePlayBlocked=false;
   showAudioHint(false);
 }
 /* 所有正式播放都走这里：顺手解除静音/音量/倍速的异常状态（静音卡住时
@@ -6600,12 +6599,7 @@ function recoverAudioOnGesture(){
     var rp=AC.resume(); if(rp&&rp.catch) rp.catch(function(){});
   }
   if(!SONGS[selSong].src||!audioEl) return;
-  if(pendingSeekCt>=0){ /* 点屏幕必恢复：清掉卡死的重载seek，手势内直接播 */
-    var pt=pendingSeekCt; pendingSeekCt=-1; pendingSeekSinceWt=0;
-    if(bufferFreeze){ bufferFreeze=2; freezeResumeWt=wt; freezeCt=pt; lastFreezeKick=wt; }
-    try{ audioEl.currentTime=pt; }catch(e){}
-    playAudioEl(); return;
-  }
+  if(pendingSeekCt>=0) return; /* 正在重载恢复，等 seek 落位别从头播 */
   if(audioEl.error){
     if(wt-lastAudioReloadWt>10) audioReloads=0; /* 手势下给一次新机会 */
     reloadAudioAt(bufferFreeze?freezeCt:songNow());
@@ -6640,7 +6634,7 @@ function ensureAudioEl(key){
     });
     audioEl.addEventListener("canplay",function(){
       if(pendingSeekCt>=0&&state==="playing"){
-        var target=pendingSeekCt; pendingSeekCt=-1; pendingSeekSinceWt=0;
+        var target=pendingSeekCt; pendingSeekCt=-1;
         if(Math.abs(audioEl.currentTime-target)>0.4){
           try{ audioEl.currentTime=target; }catch(e){}
         }
@@ -6700,8 +6694,8 @@ function streamReady(){
   if(!audioEl) return false;
   var end=bufferedEndSec(), dur=audioEl.duration;
   if(dur&&isFinite(dur)&&dur>0&&end>=dur-0.5) return true;
-  if(audioEl.readyState>=4&&end>=12) return true;
-  if(dur&&isFinite(dur)&&dur>0) return end>=Math.min(dur,20)&&end>=dur*0.25;
+  if(audioEl.readyState>=4&&end>=15) return true;
+  if(dur&&isFinite(dur)&&dur>0) return end>=Math.min(dur,30)&&end>=dur*0.35;
   return end>=30;
 }
 /* 等缓冲攒够（streamReady）再开局；弱网等太久就降门槛先开，
@@ -6718,9 +6712,9 @@ function loadStream(key,onProgress){
       if(onProgress) onProgress(bufferedPct(),waited,end);
       if(el.error) return finish(new Error("audio error"));
       if(streamReady()) return finish(null);
-      if(waited>=10&&end>=12) return finish(null); /* 弱网：先开，靠中途停等兜底 */
-      if(waited>=18&&end>=8) return finish(null);
-      if(waited>=35) return finish(new Error("timeout"));
+      if(waited>=14&&end>=15) return finish(null); /* 弱网：先开，靠中途停等兜底 */
+      if(waited>=25&&end>=8) return finish(null);
+      if(waited>=45) return finish(new Error("timeout"));
     }
     var tick=setInterval(check,250);
     function finish(err){
@@ -6757,7 +6751,7 @@ function stopStream(){
   if(audioEl){ try{audioEl.pause();}catch(e){} }
   audioStarted=false; streamArmed=false;
   bufferFreeze=0; audioWaitingEvent=false;
-  freezePlayBlocked=false; pendingSeekCt=-1; pendingSeekSinceWt=0; freezeGraceUntilWt=0; audioReloads=0; lastFreezeKick=0;
+  freezePlayBlocked=false; pendingSeekCt=-1; audioReloads=0; lastFreezeKick=0;
 }
 function scheduleStreamStart(delaySec){
   audioAligned=false; bufferFreeze=0; /* 本次起播后做一次起始对齐（见 audioWatchdog） */
@@ -7523,7 +7517,7 @@ function startGame(){
       loadStream(key,function(pct,waited,buffered){
         if(token!==loadToken) return;
         btn.textContent="音频加载中… "+pct+"%";
-        if(waited>=4) setLoadStatus("网络较慢，已缓冲 "+Math.floor(buffered)+" 秒（"+pct+"%），攒够就自动开始；等太久可换一首或检查网络。");
+        if(waited>=6) setLoadStatus("网络较慢，正在多缓冲一会儿，避免中途跳歌…已缓冲 "+Math.floor(buffered)+" 秒");
       }).then(function(){
         if(token!==loadToken||selSong!==key) return;
         setLoadStatus("");
@@ -7784,7 +7778,7 @@ function resize(){
   canvas.height=Math.round(r.height*dpr);
   ctx2d.setTransform(dpr,0,0,dpr,0,0);
   view.cx=r.width/2;
-  view.R=Math.max(78,Math.min(r.width,r.height)/2-46);
+  view.R=Math.max(78,Math.min(r.width,r.height)/2-40);
   if(view.R>540) view.R=540;
   /* 圆屏垂直居中偏上：高屏手机上圆径受宽度限制，居中会在顶部
      信息条下留大空档且圆屏被底部栏挤得偏下。剩余高度只在上方
@@ -8425,7 +8419,7 @@ function draw(nowMs){
   ctx2d.save();
   ctx2d.beginPath();ctx2d.arc(cx,cy,R,0,Math.PI*2);
   ctx2d.strokeStyle="#ffffff";
-  ctx2d.lineWidth=selMinimalRing?3:4;
+  ctx2d.lineWidth=selMinimalRing?2:4;
   ctx2d.stroke();
   if(!selMinimalRing){
     ctx2d.beginPath();ctx2d.arc(cx,cy,R+7,0,Math.PI*2);
@@ -8444,14 +8438,11 @@ function draw(nowMs){
       var dK=Math.max(dPressed?1:0,dFlash);
       var dp=lanePos(d,R);
       ctx2d.save();
-      var dr=Math.min(9,Math.max(6,R*0.028))*(1+dK*0.35);
       ctx2d.beginPath();
-      ctx2d.arc(dp.x,dp.y,dr,0,Math.PI*2);
+      ctx2d.arc(dp.x,dp.y,Math.max(3.5,R*0.016)*(1+dK*0.35),0,Math.PI*2);
       ctx2d.fillStyle=dK>0.05?BTN[d]:"#ffffff";
-      ctx2d.shadowColor=BTN[d]; ctx2d.shadowBlur=dK>0.05?14:6;
+      if(dK>0.05){ ctx2d.shadowColor=BTN[d]; ctx2d.shadowBlur=12; }
       ctx2d.fill();
-      ctx2d.shadowBlur=0;
-      ctx2d.strokeStyle=BTN[d]; ctx2d.lineWidth=2.5; ctx2d.stroke();
       ctx2d.restore();
     }
   }else{
@@ -8464,18 +8455,18 @@ function draw(nowMs){
     var bp=lanePos(b,R+27-pressK*4); /* 向圆心压下 */
     ctx2d.save();
     ctx2d.translate(bp.x,bp.y);ctx2d.rotate(ba+Math.PI/2);
-    var bw=Math.min(52,R*0.22)*(1-pressK*0.07), bh=24*(1-pressK*0.16);
+    var bw=Math.min(46,R*0.20)*(1-pressK*0.07), bh=19*(1-pressK*0.16);
     ctx2d.beginPath();
     if(ctx2d.roundRect) ctx2d.roundRect(-bw/2,-bh/2,bw,bh,9); else ctx2d.rect(-bw/2,-bh/2,bw,bh);
     var lit=pressK;
-    ctx2d.fillStyle=BTN[b];
+    ctx2d.fillStyle=lit>0.05?BTN[b]:"#ffffff";
     ctx2d.shadowColor=BTN[b];
     ctx2d.shadowBlur=lit>0.05?14:0;
     ctx2d.fill();
-    ctx2d.strokeStyle="#ffffff";
-    ctx2d.lineWidth=2.5;ctx2d.stroke();
+    ctx2d.strokeStyle=BTN[b];
+    ctx2d.lineWidth=3.5;ctx2d.stroke();
     ctx2d.rotate(-(ba+Math.PI/2));
-    ctx2d.fillStyle="#ffffff";
+    ctx2d.fillStyle=lit>0.05?"#ffffff":BTN[b];
     if(showKeyLabels){
       ctx2d.font="800 13px 'M PLUS Rounded 1c',Orbitron,sans-serif";
       ctx2d.textAlign="center";ctx2d.textBaseline="middle";
@@ -8599,7 +8590,7 @@ function reloadAudioAt(ct){
   }
   audioReloads++; lastAudioReloadWt=wt;
   if(!bufferFreeze) enterBufferFreeze(now,wt,"音频中断了 · 正在恢复");
-  pendingSeekCt=Math.max(0,freezeCt>0.05?freezeCt:ct); pendingSeekSinceWt=wt;
+  pendingSeekCt=Math.max(0,freezeCt>0.05?freezeCt:ct);
   freezePlayBlocked=false;
   showAudioHint(true,"音频中断了 · 正在恢复");
   try{ audioEl.load(); }catch(e){}
@@ -8660,24 +8651,6 @@ function audioWatchdog(now){
     startPerf+=dt; lastNow=performance.now()/1000-startPerf;
     audioWaiting=true;
     var waited=wt-freezeSinceWt;
-    if(pendingSeekCt>=0&&pendingSeekSinceWt&&wt-pendingSeekSinceWt>4){
-      /* 重载seek卡死（canplay不来）：清pending，seek回停住处直接播 */
-      var pt2=pendingSeekCt; pendingSeekCt=-1; pendingSeekSinceWt=0;
-      try{ audioEl.currentTime=pt2; }catch(e){}
-      tryResumeFromFreeze(wt); return;
-    }
-    if(waited>9){
-      /* 停等硬上限：谱面从停住处继续（不跳谱面），音频seek到谱面位置追赶，
-         8秒宽限内不再立刻停等，音频重试追上 */
-      pendingSeekCt=-1; pendingSeekSinceWt=0; bufferFreeze=0;
-      audioWaiting=false; waitSince=0; audioWaitingEvent=false;
-      freezeGraceUntilWt=wt+8; lastFreezeKick=wt; lastPlayRetry=wt;
-      startPerf=wt-freezeCt; lastNow=freezeCt;
-      try{ audioEl.currentTime=freezeCt; }catch(e){}
-      playAudioEl();
-      showAudioHint(true,"音频中断了 · 点一下屏幕继续");
-      return;
-    }
     var need=waited>12?0.4:(waited>6?1.2:4);
     var canResume=ahead>=need||ahead>=toEnd-0.3||audioEl.readyState>=4;
     var spacing=freezePlayBlocked?3:0.5;
@@ -8717,7 +8690,7 @@ function audioWatchdog(now){
   }
 
   /* 播出后被打断（来电/系统暂停）：一起停住等恢复，不先跑 */
-  if(audioStarted&&audioEl.paused&&now>0.1&&toEnd>1&&wt>freezeGraceUntilWt){
+  if(audioStarted&&audioEl.paused&&now>0.1&&toEnd>1){
     enterBufferFreeze(now,wt,"音频暂停了 · 点一下屏幕继续");
     return;
   }
@@ -8731,7 +8704,7 @@ function audioWatchdog(now){
      (!advancing&&wt-lastAudioCtAt>0.45&&ahead<1&&audioEl.readyState<3)||
      (ahead<0.05&&audioEl.readyState<3&&ct>0.1&&!advancing));
   audioWaitingEvent=false;
-  if(stall&&wt>freezeGraceUntilWt){ enterBufferFreeze(now,wt); return; }
+  if(stall){ enterBufferFreeze(now,wt); return; }
 
   /* 真卡住才计时提示：被拦下没播、或冻住且缓冲不够 */
   var stuck;
@@ -8772,8 +8745,6 @@ function audioWatchdog(now){
     if(bufferedAt(now)&&wt-lastAudioSeek>8){
       lastAudioSeek=wt;
       try{ audioEl.currentTime=Math.max(0,now); }catch(e){}
-    }else if(wt<=freezeGraceUntilWt){
-      if(wt-lastAudioSeek>2){ lastAudioSeek=wt; try{ audioEl.currentTime=Math.max(0,now); }catch(e){} playAudioEl(); }
     }else{
       enterBufferFreeze(now,wt); /* 目标位置没缓冲：停等，不硬 seek 跳歌 */
     }
@@ -8907,7 +8878,7 @@ function updateSongUI(){
       clearTimeout(preloadTimer);
       preloadTimer=setTimeout(function(){
         if(state==="menu"&&selSong===key&&SONGS[key].src) ensureAudioEl(key);
-      },350);
+      },700);
     }
   }
   function animateTo(target){
@@ -9169,7 +9140,7 @@ function escapeHtml(s){
 updateSongUI();
 var preloadTimer=setTimeout(function(){
   if(state==="menu"&&SONGS[selSong].src) ensureAudioEl(selSong);
-},300);
+},600);
 
 resize();
 requestAnimationFrame(function(){ resize(); });
