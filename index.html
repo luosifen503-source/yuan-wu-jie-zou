@@ -2,8 +2,6 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="data:,">
@@ -6694,8 +6692,8 @@ function streamReady(){
   if(!audioEl) return false;
   var end=bufferedEndSec(), dur=audioEl.duration;
   if(dur&&isFinite(dur)&&dur>0&&end>=dur-0.5) return true;
-  if(audioEl.readyState>=4&&end>=15) return true;
-  if(dur&&isFinite(dur)&&dur>0) return end>=Math.min(dur,30)&&end>=dur*0.35;
+  if(audioEl.readyState>=4&&end>=12) return true;
+  if(dur&&isFinite(dur)&&dur>0) return end>=Math.min(dur,20)&&end>=dur*0.25;
   return end>=30;
 }
 /* 等缓冲攒够（streamReady）再开局；弱网等太久就降门槛先开，
@@ -6712,9 +6710,9 @@ function loadStream(key,onProgress){
       if(onProgress) onProgress(bufferedPct(),waited,end);
       if(el.error) return finish(new Error("audio error"));
       if(streamReady()) return finish(null);
-      if(waited>=14&&end>=15) return finish(null); /* 弱网：先开，靠中途停等兜底 */
-      if(waited>=25&&end>=8) return finish(null);
-      if(waited>=45) return finish(new Error("timeout"));
+      if(waited>=10&&end>=12) return finish(null); /* 弱网：先开，靠中途停等兜底 */
+      if(waited>=18&&end>=8) return finish(null);
+      if(waited>=35) return finish(new Error("timeout"));
     }
     var tick=setInterval(check,250);
     function finish(err){
@@ -7517,7 +7515,7 @@ function startGame(){
       loadStream(key,function(pct,waited,buffered){
         if(token!==loadToken) return;
         btn.textContent="音频加载中… "+pct+"%";
-        if(waited>=6) setLoadStatus("网络较慢，正在多缓冲一会儿，避免中途跳歌…已缓冲 "+Math.floor(buffered)+" 秒");
+        if(waited>=4) setLoadStatus("网络较慢，已缓冲 "+Math.floor(buffered)+" 秒（"+pct+"%），攒够就自动开始；等太久可换一首或检查网络。");
       }).then(function(){
         if(token!==loadToken||selSong!==key) return;
         setLoadStatus("");
@@ -8878,7 +8876,7 @@ function updateSongUI(){
       clearTimeout(preloadTimer);
       preloadTimer=setTimeout(function(){
         if(state==="menu"&&selSong===key&&SONGS[key].src) ensureAudioEl(key);
-      },700);
+      },350);
     }
   }
   function animateTo(target){
@@ -9140,7 +9138,7 @@ function escapeHtml(s){
 updateSongUI();
 var preloadTimer=setTimeout(function(){
   if(state==="menu"&&SONGS[selSong].src) ensureAudioEl(selSong);
-},600);
+},300);
 
 resize();
 requestAnimationFrame(function(){ resize(); });
